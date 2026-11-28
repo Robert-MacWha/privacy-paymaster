@@ -1,4 +1,7 @@
 {
+  "lib/ZKNOX-Poseidons": {
+    "rev": "e07c577c551b0fcd60eb8de55e21099b6a3f8958"
+  },
   "lib/account-abstraction": {
     "tag": {
       "name": "v0.8.0",
