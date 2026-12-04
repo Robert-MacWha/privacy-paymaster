@@ -8,12 +8,9 @@ import {
 import {PaymasterLib} from "../../libraries/PaymasterLib.sol";
 import {IFeeAdapter} from "../../interfaces/IFeeAdapter.sol";
 import {IRailgunSmartWallet} from "./interfaces/IRailgunSmartWallet.sol";
-import {
-    Transaction,
-    CommitmentPreimage,
-    TokenData,
-    TokenType
-} from "./Globals.sol";
+import {Transaction} from "./Globals.sol";
+import {IPoseidonT3} from "ZKNOX-Poseidons/PoseidonT3.sol";
+import {IPoseidonT4} from "ZKNOX-Poseidons/PoseidonT4.sol";
 
 contract RailgunFeeAdapter is IFeeAdapter {
     struct AdapterData {
@@ -33,18 +30,45 @@ contract RailgunFeeAdapter is IFeeAdapter {
         uint120 value
     );
     error RailgunTransactionFailed(bytes reason);
+    error InvalidPoseidon(address poseidon);
 
     /// ----- IMMUTABLES -----
     IRailgunSmartWallet public immutable RAILGUN_SMART_WALLET;
     /// The MPK for the paymaster's zk-wallet.
     bytes32 immutable MASTER_PUBLIC_KEY;
+    /// Poseidon hashers used to recompute the fee commitment: the circomlib BN254 instances
+    /// (same digests as the circomlibjs bytecode linked by Railgun), deployed from the
+    /// ZKNOX-Poseidons artifacts.
+    IPoseidonT3 public immutable POSEIDON_T3;
+    IPoseidonT4 public immutable POSEIDON_T4;
+
+    /// circomlib test vectors: Poseidon(1, 2) and Poseidon(1, 2, 3).
+    bytes32 constant POSEIDON_T3_VECTOR =
+        0x115cc0f5e7d690413df64c6b9662e9cf2a3617f2743245519e19607a4417189a;
+    bytes32 constant POSEIDON_T4_VECTOR =
+        0x0e7732d89e6939c0ff03d5e58dab6302f3230e269dc5b968f725df34ab36d732;
 
     constructor(
         IRailgunSmartWallet _railgunSmartWallet,
-        bytes32 _masterPublicKey
+        bytes32 _masterPublicKey,
+        IPoseidonT3 _poseidonT3,
+        IPoseidonT4 _poseidonT4
     ) {
         RAILGUN_SMART_WALLET = _railgunSmartWallet;
         MASTER_PUBLIC_KEY = _masterPublicKey;
+
+        // Reject a wrong or swapped hasher at deployment.
+        if (
+            _poseidonT3.poseidon([bytes32(uint256(1)), bytes32(uint256(2))]) !=
+            POSEIDON_T3_VECTOR
+        ) revert InvalidPoseidon(address(_poseidonT3));
+        if (
+            _poseidonT4.poseidon(
+                [bytes32(uint256(1)), bytes32(uint256(2)), bytes32(uint256(3))]
+            ) != POSEIDON_T4_VECTOR
+        ) revert InvalidPoseidon(address(_poseidonT4));
+        POSEIDON_T3 = _poseidonT3;
+        POSEIDON_T4 = _poseidonT4;
     }
 
     function collectFee(
@@ -125,27 +149,26 @@ contract RailgunFeeAdapter is IFeeAdapter {
     }
 
     /// Calculate the commitment hash for the fee transfer based on the MPK, random, asset, and value.
+    ///
+    /// Same result as `RAILGUN_SMART_WALLET.hashLeftRight` then `hashCommitment` on an ERC20
+    /// preimage, whose token ID is the token address.
     function _hashCommitment(
         bytes32 master_public_key,
         bytes16 random,
         address asset,
         uint120 value
     ) internal view returns (bytes32) {
-        bytes32 npk = RAILGUN_SMART_WALLET.hashLeftRight(
-            master_public_key,
-            bytes32(uint256(uint128(random)))
+        bytes32 npk = POSEIDON_T3.poseidon(
+            [master_public_key, bytes32(uint256(uint128(random)))]
         );
 
-        CommitmentPreimage memory commitmentPreimage = CommitmentPreimage({
-            npk: npk,
-            token: TokenData({
-                tokenType: TokenType.ERC20,
-                tokenAddress: asset,
-                tokenSubID: 0
-            }),
-            value: value
-        });
-
-        return RAILGUN_SMART_WALLET.hashCommitment(commitmentPreimage);
+        return
+            POSEIDON_T4.poseidon(
+                [
+                    npk,
+                    bytes32(uint256(uint160(asset))),
+                    bytes32(uint256(value))
+                ]
+            );
     }
 }

@@ -7,10 +7,12 @@ remappings = [
     "@openzeppelin/=lib/openzeppelin-contracts/",
     "@uniswap/v3-periphery/=lib/v3-periphery/",
     "@uniswap/v3-core/=lib/v3-core/",
+    "ZKNOX-Poseidons/=lib/ZKNOX-Poseidons/src/",
 ]
 fs_permissions = [
     { access = "read", path = "test/fixtures" },
     { access = "read", path = "config/chains" },
+    { access = "read", path = "lib/ZKNOX-Poseidons/artifacts" },
     { access = "read-write", path = "config/deployments" },
 ]
 

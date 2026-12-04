@@ -28,6 +28,8 @@ import {
     ShieldRequest
 } from "../contracts/fee_adapters/railgun/Globals.sol";
 import {RailgunFixtures} from "./fixtures/RailgunFixtures.sol";
+import {PoseidonT3, IPoseidonT3} from "ZKNOX-Poseidons/PoseidonT3.sol";
+import {PoseidonT4, IPoseidonT4} from "ZKNOX-Poseidons/PoseidonT4.sol";
 
 contract RailgunFeeAdapterForkTest is Test {
     IRailgunSmartWallet internal railgun;
@@ -71,7 +73,12 @@ contract RailgunFeeAdapterForkTest is Test {
         vm.prank(depositor);
         railgun.shield(requests);
 
-        adapter = new RailgunFeeAdapter(railgun, masterPublicKey);
+        adapter = new RailgunFeeAdapter(
+            railgun,
+            masterPublicKey,
+            IPoseidonT3(address(new PoseidonT3())),
+            IPoseidonT4(address(new PoseidonT4()))
+        );
         paymaster = new PrivacyPaymaster(
             IEntryPoint(entryPointAddr),
             IUniswapV3Factory(factory),

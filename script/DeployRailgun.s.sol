@@ -5,6 +5,7 @@ import {Script} from "forge-std/Script.sol";
 import {console} from "forge-std/console.sol";
 import {Deployments} from "./lib/Deployments.sol";
 import {Chains} from "./lib/Chains.sol";
+import {ZknoxPoseidon} from "./lib/ZknoxPoseidon.sol";
 
 import {PrivacyPaymaster} from "../contracts/PrivacyPaymaster.sol";
 import {
@@ -13,6 +14,8 @@ import {
 import {
     IRailgunSmartWallet
 } from "../contracts/fee_adapters/railgun/interfaces/IRailgunSmartWallet.sol";
+import {IPoseidonT3} from "ZKNOX-Poseidons/PoseidonT3.sol";
+import {IPoseidonT4} from "ZKNOX-Poseidons/PoseidonT4.sol";
 
 contract DeployRailgun is Script {
     function run() external {
@@ -48,10 +51,17 @@ contract DeployRailgun is Script {
             railgunSmartWalletAddr
         );
 
+        address poseidonT3 = ZknoxPoseidon.deploy("PoseidonT3", privateKey);
+        address poseidonT4 = ZknoxPoseidon.deploy("PoseidonT4", privateKey);
+        console.log("ZKNOX PoseidonT3 at:", poseidonT3);
+        console.log("ZKNOX PoseidonT4 at:", poseidonT4);
+
         vm.broadcast(privateKey);
         RailgunFeeAdapter adapter = new RailgunFeeAdapter(
             railgunSmartWallet,
-            masterPublicKey
+            masterPublicKey,
+            IPoseidonT3(poseidonT3),
+            IPoseidonT4(poseidonT4)
         );
         vm.broadcast(privateKey);
         paymaster.setApprovedAdapter(address(adapter), true);
